@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Jakuzzi Jump 🐀🫧</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body {
+      background: radial-gradient(circle at top, #0f3b57, #071926);
+      color: #fff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+      touch-action: none;
+    }
+    .game-wrap {
+      position: relative;
+      width: min(100vw, 430px);
+      height: min(100vh, 720px);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(125, 226, 255, 0.25);
+      background: linear-gradient(180deg, #102b46 0%, #165273 55%, #1d7a99 100%);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      gap: 8px;
+    }
+    .pill {
+      background: rgba(7, 25, 38, 0.65);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mute-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(7, 25, 38, 0.72);
+      color: #fff;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 14px;
+    }
+    .intel-bar-wrap {
+      position: absolute;
+      top: 54px;
+      left: 16px;
+      right: 16px;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .intel-bar-wrap.active { display: flex; }
+    .intel-label {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: #ffe27a;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+      display: flex;
+      justify-content: space-between;
+    }
+    .intel-track {
+      height: 8px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 226, 122, 0.5);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .intel-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ffbe3b, #fff099);
+      transition: width 0.05s linear;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 22, 34, 0.8);
+      backdrop-filter: blur(5px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 28px;
+      gap: 14px;
+    }
+    .overlay.hidden { display: none; }
+    .title {
+      font-size: 36px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      color: #8be9ff;
+      text-shadow: 0 4px 18px rgba(0, 195, 255, 0.45);
+    }
+    .subtitle {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #d6f1fa;
+      max-width: 315px;
+    }
+    .legend {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 12px 14px;
+      width: 100%;
+      max-width: 330px;
+      text-align: left;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .btn {
+      margin-top: 4px;
+      background: linear-gradient(135deg, #27d3ff, #0099ff);
+      color: #041724;
+      font-weight: 900;
+      font-size: 17px;
+      border: none;
+      border-radius: 999px;
+      padding: 13px 34px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 183, 255, 0.4);
+      transition: transform 0.12s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+    .stats {
+      font-size: 18px;
+      font-weight: 800;
+      color: #ffe27a;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrap">
+    <canvas id="game" width="420" height="700"></canvas>
+
+    <div class="hud">
+      <div class="pill">🫧 <span id="scoreText">0</span></div>
+      <div class="pill">🧀 <span id="cheeseText">0</span></div>
+      <div class="pill">🏆 <span id="bestText">0</span></div>
+      <button class="mute-btn" id="muteBtn" title="Hang ki/be">🔊</button>
+    </div>
+
+    <div class="intel-bar-wrap" id="intelBarWrap">
+      <div class="intel-label">
+        <span>🕵️ BIZTOS FORRÁSBÓL AKTÍV</span>
+        <span id="intelTimeText">7.0s</span>
+      </div>
+      <div class="intel-track">
+        <div class="intel-fill" id="intelFill"></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="menuOverlay">
+      <div class="title">JAKUZZI JUMP</div>
+      <p class="subtitle">Ugrálj egyre feljebb a patkánnyal a felszálló buborékokon, mielőtt utolér a habos víz!</p>
+      <div class="legend">
+        🫧 <b>Kék buborék:</b> Sima ugrás<br />
+        🫧 <b>Rózsaszín buborék:</b> 1 ugrás után elpukkan<br />
+        🚀 <b>Arany turbó-fúvóka:</b> Kilő az égbe!<br />
+        🕵️ <b>Biztos forrásból:</b> +150 pont, álruha (immunitás), sajtmágnes és stabil buborékok!<br />
+        🧀 <b>Sajt:</b> +50 pont &nbsp;|&nbsp; 🧼🦆 <b>Szappan / Kacsa:</b> Leránt!
+      </div>
+      <p class="subtitle">Irányítás: <b>← / →</b> vagy <b>A / D</b> (mobilon a képernyő bal/jobb fele)</p>
+      <button class="btn" id="startBtn">Csobbanás indul!</button>
+    </div>
+
+    <div class="overlay hidden" id="gameOverOverlay">
+      <div class="title">ELNYELT A HAB!</div>
+      <div class="stats" id="finalScoreText">Pontszám: 0</div>
+      <p class="subtitle" id="bestNoticeText"></p>
+      <button class="btn" id="restartBtn">Új kör!</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+
+    const scoreEl = document.getElementById("scoreText");
+    const cheeseEl = document.getElementById("cheeseText");
+    const bestEl = document.getElementById("bestText");
+    const intelBarWrap = document.getElementById("intelBarWrap");
+    const intelFill = document.getElementById("intelFill");
+    const intelTimeText = document.getElementById("intelTimeText");
+    const menuOverlay = document.getElementById("menuOverlay");
+    const gameOverOverlay = document.getElementById("gameOverOverlay");
+    const finalScoreText = document.getElementById("finalScoreText");
+    const bestNoticeText = document.getElementById("bestNoticeText");
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const muteBtn = document.getElementById("muteBtn");
+
+    // Hanghatások (Web Audio API)
+    let audioCtx = null;
+    let muted = false;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playTone(freqStart, freqEnd, duration, type = "sine", vol = 0.12, delay = 0) {
+      if (muted || !audioCtx) return;
+      const startAt = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, startAt);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), startAt + duration);
+      gain.gain.setValueAtTime(vol, startAt);
+      gain.gain.exponentialRampToValueAtTime(0.001, startAt + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(startAt);
+      osc.stop(startAt + duration);
+    }
+
+    function playSpyJingle() {
+      // Rövid, titkosügynökös motívum
+      playTone(220, 220, 0.11, "triangle", 0.15, 0.00);
+      playTone(261.6, 261.6, 0.11, "triangle", 0.15, 0.09);
+      playTone(277.2, 277.2, 0.12, "triangle", 0.15, 0.18);
+      playTone(329.6, 392.0, 0.28, "triangle", 0.17, 0.27);
+    }
+
+    muteBtn.addEventListener("click", () => {
+      muted = !muted;
+      muteBtn.textContent = muted ? "🔇" : "🔊";
+    });
+
+    // Játék konstansok
+    const GRAVITY = 1380;
+    const JUMP_VEL = -685;
+    const TURBO_VEL = -1140;
+    const MOVE_SPEED = 360;
+    const INTEL_DURATION = 7.0;
+
+    let bestScore = Number(localStorage.getItem("jakuzzi_jump_best") || 0);
+    bestEl.textContent = bestScore;
+
+    // Bemenet
+    const keys = { left: false, right: false };
+    let pointerDir = 0;
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+      if ((e.key === " " || e.key === "Enter") && state !== "playing") startGame();
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+    });
+
+    function updatePointer(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      const relX = (clientX - rect.left) / rect.width;
+      pointerDir = relX < 0.5 ? -1 : 1;
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      ensureAudio();
+      updatePointer(e.clientX);
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      if (pointerDir !== 0) updatePointer(e.clientX);
+    });
+    window.addEventListener("pointerup", () => { pointerDir = 0; });
+    window.addEventListener("pointercancel", () => { pointerDir = 0; });
+
+    // Állapot
+    let state = "menu";
+    let rat, platforms, cheeses, hazards, intelPickups, particles, floatingTexts, bgBubbles;
+    let cameraY = 0;
+    let waterY = 0;
+    let highestPlatformY = 0;
+    let maxClimb = 0;
+    let cheeseCount = 0;
+    let bonusScore = 0;
+    let score = 0;
+    let timeAcc = 0;
+    let lastTime = 0;
+    let platformsSinceIntel = 0;
+    let firstIntelSpawned = false;
+
+    function createBgBubbles() {
+      const list = [];
+      for (let i = 0; i < 28; i++) {
+        list.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: 4 + Math.random() * 14,
+          speed: 18 + Math.random() * 35
+        });
+      }
+      return list;
+    }
+
+    function spawnParticles(x, y, color, count = 10, speed = 160) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const mag = 30 + Math.random() * speed;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * mag,
+          vy: Math.sin(angle) * mag,
+          r: 2.5 + Math.random() * 4.5,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8,
+          color
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text, color = "#ffe27a") {
+      floatingTexts.push({
+        x, y, text, color,
+        life: 1.45,
+        maxLife: 1.45
+      });
+    }
+
+    function pickPlatformType(heightScore) {
+      const r = Math.random();
+      const turboChance = 0.09;
+      const moveChance = Math.min(0.26, 0.10 + heightScore / 2200);
+      const popChance = Math.min(0.30, 0.14 + heightScore / 2000);
+      if (r < turboChance) return "turbo";
+      if (r < turboChance + moveChance) return "moving";
+      if (r < turboChance + moveChance + popChance) return "pop";
+      return "normal";
+    }
+
+    function spawnNextPlatform() {
+      const gap = 64 + Math.random() * 44;
+      const y = highestPlatformY - gap;
+      const heightScore = Math.max(0, Math.floor((H - 120 - y) / 10));
+      const type = pickPlatformType(heightScore);
+      const w = type === "turbo" ? 68 : 78;
+      const x = 18 + Math.random() * (W - w - 36);
+
+      platforms.push({
+        x, y, w, h: 20,
+        type,
+        vx: type === "moving" ? (Math.random() < 0.5 ? -1 : 1) * (55 + Math.random() * 55) : 0,
+        popped: false
+      });
+
+      platformsSinceIntel += 1;
+
+      // "Biztos forrásból" detektív bónusz (az első garantáltan korán jön, hogy egyből látható legyen)
+      const shouldSpawnFirst = !firstIntelSpawned && heightScore >= 24;
+      const shouldSpawnRegular = firstIntelSpawned && platformsSinceIntel >= 16 && Math.random() < 0.12;
+      let spawnedIntelHere = false;
+
+      if (shouldSpawnFirst || shouldSpawnRegular) {
+        firstIntelSpawned = true;
+        platformsSinceIntel = 0;
+        spawnedIntelHere = true;
+        intelPickups.push({
+          x: x + w / 2,
+          y: y - 34,
+          r: 20,
+          collected: false,
+          bob: Math.random() * Math.PI * 2
+        });
+      }
+
+      // Sajt esély (ne fedje át a detektív jelvényt)
+      if (!spawnedIntelHere && Math.random() < 0.24) {
+        cheeses.push({
+          x: x + w / 2,
+          y: y - 28,
+          r: 13,
+          collected: false,
+          bob: Math.random() * Math.PI * 2
+        });
+      }
+
+      // Szappan vagy gumikacsa akadály
+      if (heightScore > 35 && Math.random() < Math.min(0.22, 0.08 + heightScore / 3500)) {
+        const kind = Math.random() < 0.55 ? "duck" : "soap";
+        hazards.push({
+          x: 36 + Math.random() * (W - 72),
+          y: y - 34,
+          r: 17,
+          kind,
+          vx: (Math.random() < 0.5 ? -1 : 1) * (kind === "duck" ? 75 : 48),
+          cooldown: 0
+        });
+      }
+
+      highestPlatformY = y;
+    }
+
+    function activateIntelBonus(px, py) {
+      rat.intelTimer = INTEL_DURATION;
+      bonusScore += 150;
+      waterY += 75; // Visszatolja kicsit a habot
+      rat.vy = Math.min(rat.vy, JUMP_VEL * 1.12); // Kisebb azonnali lökés felfelé
+
+      // Belső infó: a képernyő környéki elpukkanó buborékokat megerősíti stabil kékre
+      for (const p of platforms) {
+        if (p.type === "pop" && !p.popped && p.y < cameraY + H && p.y > cameraY - H * 0.6) {
+          p.type = "normal";
+          spawnParticles(p.x + p.w / 2, p.y, "#8be9ff", 6, 90);
+        }
+      }
+
+      spawnParticles(px, py, "#ffe27a", 20, 200);
+      spawnParticles(px, py, "#1b2430", 12, 160);
+      addFloatingText(px, py - 10, "BIZTOS FORRÁSBÓL! +150", "#ffe27a");
+      addFloatingText(px, py + 12, "ÁLRUHA + SAJTMÁGNES", "#8be9ff");
+      playSpyJingle();
+    }
+
+    function resetGame() {
+      rat = {
+        x: W / 2,
+        y: H - 150,
+        vx: 0,
+        vy: JUMP_VEL * 0.85,
+        w: 36,
+        h: 34,
+        facing: 1,
+        stunTimer: 0,
+        turboTimer: 0,
+        intelTimer: 0
+      };
+
+      platforms = [];
+      cheeses = [];
+      hazards = [];
+      intelPickups = [];
+      particles = [];
+      floatingTexts = [];
+      bgBubbles = createBgBubbles();
+
+      cameraY = 0;
+      waterY = H + 30;
+      maxClimb = 0;
+      cheeseCount = 0;
+      bonusScore = 0;
+      score = 0;
+      platformsSinceIntel = 0;
+      firstIntelSpawned = false;
+
+      // Biztos kezdő buborék
+      platforms.push({
+        x: W / 2 - 55,
+        y: H - 90,
+        w: 110,
+        h: 22,
+        type: "normal",
+        vx: 0,
+        popped: false
+      });
+      highestPlatformY = H - 90;
+
+      while (highestPlatformY > -H) {
+        spawnNextPlatform();
+      }
+
+      scoreEl.textContent = "0";
+      cheeseEl.textContent = "0";
+      intelBarWrap.classList.remove("active");
+    }
+
+    function startGame() {
+      ensureAudio();
+      resetGame();
+      state = "playing";
+      menuOverlay.classList.add("hidden");
+      gameOverOverlay.classList.add("hidden");
+      playTone(320, 640, 0.18, "triangle", 0.14);
+    }
+
+    function triggerGameOver() {
+      state = "gameover";
+      intelBarWrap.classList.remove("active");
+      playTone(260, 70, 0.45, "sawtooth", 0.15);
+      let isNewBest = false;
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("jakuzzi_jump_best", String(bestScore));
+        bestEl.textContent = bestScore;
+        isNewBest = true;
+      }
+      finalScoreText.textContent = `Pontszám: ${score}  (🧀 ${cheeseCount})`;
+      bestNoticeText.textContent = isNewBest
+        ? "Új rekord! Igazi jakuzzi-bajnok patkány!"
+        : `Eddigi rekordod: ${bestScore}`;
+      gameOverOverlay.classList.remove("hidden");
+    }
+
+    startBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", startGame);
+
+    function update(dt) {
+      timeAcc += dt;
+
+      for (const b of bgBubbles) {
+        b.y -= b.speed * dt;
+        if (b.y + b.r < 0) {
+          b.y = H + b.r;
+          b.x = Math.random() * W;
+        }
+      }
+
+      if (state !== "playing") return;
+
+      // Irányítás
+      let dir = 0;
+      if (keys.left) dir -= 1;
+      if (keys.right) dir += 1;
+      if (dir === 0 && pointerDir !== 0) dir = pointerDir;
+
+      const targetVx = dir * MOVE_SPEED;
+      rat.vx += (targetVx - rat.vx) * Math.min(1, dt * 14);
+      if (Math.abs(rat.vx) > 15) rat.facing = rat.vx > 0 ? 1 : -1;
+
+      if (rat.stunTimer > 0) rat.stunTimer -= dt;
+      if (rat.turboTimer > 0) {
+        rat.turboTimer -= dt;
+        if (Math.random() < 0.7) {
+          spawnParticles(rat.x, rat.y + rat.h / 2, "#fff59d", 2, 70);
+        }
+      }
+
+      // "Biztos forrásból" visszaszámláló
+      if (rat.intelTimer > 0) {
+        rat.intelTimer = Math.max(0, rat.intelTimer - dt);
+        intelBarWrap.classList.add("active");
+        intelFill.style.width = `${(rat.intelTimer / INTEL_DURATION) * 100}%`;
+        intelTimeText.textContent = `${rat.intelTimer.toFixed(1)}s`;
+      } else {
+        intelBarWrap.classList.remove("active");
+      }
+
+      const prevBottom = rat.y + rat.h / 2;
+      rat.vy += GRAVITY * dt;
+      rat.x += rat.vx * dt;
+      rat.y += rat.vy * dt;
+
+      if (rat.x < -rat.w / 2) rat.x = W + rat.w / 2;
+      if (rat.x > W + rat.w / 2) rat.x = -rat.w / 2;
+
+      // Platformok
+      const currBottom = rat.y + rat.h / 2;
+      for (const p of platforms) {
+        if (p.popped) continue;
+        if (p.type === "moving") {
+          p.x += p.vx * dt;
+          if (p.x < 12) { p.x = 12; p.vx *= -1; }
+          if (p.x + p.w > W - 12) { p.x = W - 12 - p.w; p.vx *= -1; }
+        }
+
+        if (rat.vy > 0) {
+          const withinX = rat.x + rat.w * 0.35 > p.x && rat.x - rat.w * 0.35 < p.x + p.w;
+          const crossedTop = prevBottom <= p.y + 10 && currBottom >= p.y;
+          if (withinX && crossedTop) {
+            rat.y = p.y - rat.h / 2;
+            if (p.type === "turbo") {
+              rat.vy = TURBO_VEL;
+              rat.turboTimer = 0.65;
+              spawnParticles(p.x + p.w / 2, p.y, "#ffe066", 18, 220);
+              playTone(300, 1100, 0.28, "triangle", 0.16);
+            } else {
+              rat.vy = JUMP_VEL;
+              if (p.type === "pop" && rat.intelTimer <= 0) {
+                p.popped = true;
+                spawnParticles(p.x + p.w / 2, p.y, "#ff9de2", 14, 170);
+                playTone(520, 260, 0.11, "sine", 0.13);
+              } else {
+                spawnParticles(rat.x, p.y, "#b3f0ff", 7, 110);
+                playTone(340, 560, 0.1, "sine", 0.11);
+              }
+            }
+          }
+        }
+      }
+
+      // "Biztos forrásból" bónusz felvétele
+      for (const item of intelPickups) {
+        if (item.collected) continue;
+        const bobY = item.y + Math.sin(timeAcc * 3.5 + item.bob) * 5;
+        if (Math.hypot(rat.x - item.x, rat.y - bobY) < rat.w * 0.6 + item.r) {
+          item.collected = true;
+          activateIntelBonus(item.x, bobY);
+        }
+      }
+
+      // Sajtok gyűjtése (+ mágnes, ha aktív a Biztos forrásból bónusz)
+      for (const c of cheeses) {
+        if (c.collected) continue;
+        if (rat.intelTimer > 0) {
+          const dx = rat.x - c.x;
+          const dy = rat.y - c.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 190 && d > 1) {
+            const pull = 460 * dt;
+            c.x += (dx / d) * pull;
+            c.y += (dy / d) * pull;
+          }
+        }
+        const dx = rat.x - c.x;
+        const dy = rat.y - (c.y + Math.sin(timeAcc * 4 + c.bob) * 4);
+        if (Math.hypot(dx, dy) < rat.w * 0.55 + c.r) {
+          c.collected = true;
+          cheeseCount += 1;
+          bonusScore += 50;
+          cheeseEl.textContent = cheeseCount;
+          spawnParticles(c.x, c.y, "#ffd93d", 14, 150);
+          playTone(660, 990, 0.14, "triangle", 0.13);
+        }
+      }
+
+      // Akadályok (gumikacsa / szappan)
+      for (const h of hazards) {
+        h.x += h.vx * dt;
+        if (h.x < 26) { h.x = 26; h.vx *= -1; }
+        if (h.x > W - 26) { h.x = W - 26; h.vx *= -1; }
+        if (h.cooldown > 0) h.cooldown -= dt;
+
+        const dist = Math.hypot(rat.x - h.x, rat.y - h.y);
+        if (dist < rat.w * 0.48 + h.r && h.cooldown <= 0 && rat.turboTimer <= 0) {
+          h.cooldown = 0.7;
+          if (rat.intelTimer > 0) {
+            // Álruhában nem ismerik fel: ártalmatlanul lepattan
+            h.vx *= -1;
+            spawnParticles(h.x, h.y, "#ffe27a", 10, 140);
+            addFloatingText(h.x, h.y - 10, "FEDÉSBEN!", "#ffe27a");
+            playTone(520, 740, 0.1, "sine", 0.1);
+          } else {
+            rat.vy = Math.max(rat.vy, 300);
+            rat.vx += (h.kind === "soap" ? (rat.x < h.x ? -260 : 260) : 0);
+            rat.stunTimer = 0.45;
+            spawnParticles(h.x, h.y, h.kind === "duck" ? "#ffe64d" : "#ffc2e2", 12, 160);
+            playTone(h.kind === "duck" ? 780 : 280, 150, 0.2, "sawtooth", 0.14);
+          }
+        }
+      }
+
+      // Kamera
+      const targetCam = rat.y - H * 0.42;
+      if (targetCam < cameraY) cameraY = targetCam;
+
+      // Emelkedő hab
+      const waterSpeed = 42 + Math.min(115, score * 0.045);
+      waterY -= waterSpeed * dt;
+      if (waterY > cameraY + H + 55) {
+        waterY = cameraY + H + 55;
+      }
+
+      // Pontszám
+      const climb = Math.max(0, Math.floor((H - 150 - rat.y) / 10));
+      if (climb > maxClimb) maxClimb = climb;
+      score = maxClimb + bonusScore;
+      scoreEl.textContent = score;
+
+      while (highestPlatformY > cameraY - H * 0.5) {
+        spawnNextPlatform();
+      }
+      const cullY = cameraY + H + 120;
+      platforms = platforms.filter((p) => !p.popped && p.y < cullY);
+      cheeses = cheeses.filter((c) => !c.collected && c.y < cullY);
+      intelPickups = intelPickups.filter((i) => !i.collected && i.y < cullY);
+      hazards = hazards.filter((h) => h.y < cullY);
+
+      for (const pt of particles) {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 320 * dt;
+        pt.life -= dt;
+      }
+      particles = particles.filter((pt) => pt.life > 0);
+
+      for (const ft of floatingTexts) {
+        ft.y -= 36 * dt;
+        ft.life -= dt;
+      }
+      floatingTexts = floatingTexts.filter((ft) => ft.life > 0);
+
+      if (rat.y + rat.h * 0.35 > waterY || rat.y - cameraY > H + 40) {
+        spawnParticles(rat.x, waterY - 4, "#ffffff", 22, 220);
+        triggerGameOver();
+      }
+    }
+
+    function drawBubblePlatform(p) {
+      const sy = p.y - cameraY;
+      let fill = "rgba(128, 229, 255, 0.38)";
+      let stroke = "#aef0ff";
+      if (p.type === "pop") {
+        fill = "rgba(255, 145, 218, 0.42)";
+        stroke = "#ffb8e8";
+      } else if (p.type === "moving") {
+        fill = "rgba(104, 245, 200, 0.40)";
+        stroke = "#a5ffdf";
+      } else if (p.type === "turbo") {
+        fill = "rgba(255, 214, 79, 0.55)";
+        stroke = "#fff2a6";
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(p.x, sy, p.w, p.h, 12);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(p.x + p.w * 0.25, sy + 6, p.w * 0.16, 3, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.6)";
+      ctx.fill();
+
+      if (p.type === "turbo") {
+        ctx.fillStyle = "#fff8c7";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("▲ TURBÓ ▲", p.x + p.w / 2, sy + 14);
+      } else if (p.type === "pop") {
+        ctx.strokeStyle = "rgba(255,255,255,0.5)";
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(p.x + 4, sy + 3, p.w - 8, p.h - 6);
+      }
+      ctx.restore();
+    }
+
+    function drawIntelPickup(item) {
+      const sy = item.y - cameraY + Math.sin(timeAcc * 3.5 + item.bob) * 5;
+      const pulse = 1 + Math.sin(timeAcc * 6) * 0.06;
+
+      ctx.save();
+      ctx.translate(item.x, sy);
+      ctx.scale(pulse, pulse);
+
+      // Arany-sötét titkosügynök jelvény háttér
+      ctx.beginPath();
+      ctx.arc(0, 0, 21, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(12, 16, 24, 0.92)";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#ffd86b";
+      ctx.stroke();
+
+      // Fekete felhajtott gallérú ballonkabát (vállak)
+      ctx.fillStyle = "#080b10";
+      ctx.beginPath();
+      ctx.moveTo(-14, 15);
+      ctx.quadraticCurveTo(-12, 4, -5, 3);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(5, 3);
+      ctx.quadraticCurveTo(12, 4, 14, 15);
+      ctx.closePath();
+      ctx.fill();
+
+      // Gallér és fehér ing/nyakkendő csík
+      ctx.strokeStyle = "#4c586b";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-8, 4);
+      ctx.lineTo(-2, 11);
+      ctx.moveTo(8, 4);
+      ctx.lineTo(2, 11);
+      ctx.stroke();
+
+      ctx.fillStyle = "#e8edf5";
+      ctx.beginPath();
+      ctx.moveTo(-2.5, 4);
+      ctx.lineTo(2.5, 4);
+      ctx.lineTo(0, 11);
+      ctx.closePath();
+      ctx.fill();
+
+      // Arc árnyékban + napszemüveg
+      ctx.fillStyle = "#cfd8e3";
+      ctx.beginPath();
+      ctx.arc(0, -2, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sötét napszemüveg
+      ctx.fillStyle = "#05070a";
+      ctx.fillRect(-6, -4, 5, 3.2);
+      ctx.fillRect(1, -4, 5, 3.2);
+      ctx.fillRect(-1, -3.2, 2, 1.2);
+      ctx.fillStyle = "rgba(255,255,255,0.5)";
+      ctx.fillRect(-5, -3.5, 1.5, 1);
+      ctx.fillRect(2, -3.5, 1.5, 1);
+
+      // Fekete detektív kalap (fedora)
+      ctx.fillStyle = "#06080c";
+      ctx.beginPath();
+      ctx.ellipse(0, -6.5, 13, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-7.5, -7);
+      ctx.lineTo(-5.5, -14.5);
+      ctx.quadraticCurveTo(0, -13, 5.5, -14.5);
+      ctx.lineTo(7.5, -7);
+      ctx.closePath();
+      ctx.fill();
+
+      // Arany kalapszalag
+      ctx.fillStyle = "#ffd86b";
+      ctx.fillRect(-6.8, -8.8, 13.6, 1.8);
+
+      ctx.restore();
+    }
+
+    function drawCheese(c) {
+      const sy = c.y - cameraY + Math.sin(timeAcc * 4 + c.bob) * 4;
+      ctx.save();
+      ctx.translate(c.x, sy);
+      ctx.fillStyle = "#ffd43b";
+      ctx.strokeStyle = "#d99100";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-12, 8);
+      ctx.lineTo(13, 6);
+      ctx.lineTo(3, -11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#e09f00";
+      ctx.beginPath();
+      ctx.arc(-2, 2, 2.5, 0, Math.PI * 2);
+      ctx.arc(5, 1, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawHazard(h) {
+      const sy = h.y - cameraY;
+      ctx.save();
+      ctx.translate(h.x, sy);
+      if (h.kind === "duck") {
+        ctx.scale(h.vx >= 0 ? 1 : -1, 1);
+        ctx.fillStyle = "#ffe033";
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 16, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(7, -8, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ff7b00";
+        ctx.beginPath();
+        ctx.moveTo(14, -9);
+        ctx.lineTo(22, -6);
+        ctx.lineTo(14, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#111";
+        ctx.beginPath();
+        ctx.arc(10, -9, 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.rotate(Math.sin(timeAcc * 5) * 0.14);
+        ctx.fillStyle = "#ff99cc";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-18, -10, 36, 20, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,0.65)";
+        ctx.font = "bold 9px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SZAPPAN", 0, 3);
+      }
+      ctx.restore();
+    }
+
+    function drawRat() {
+      const sy = rat.y - cameraY;
+      const inDisguise = rat.intelTimer > 0;
+
+      ctx.save();
+      ctx.translate(rat.x, sy);
+
+      // Titkos ügynök védőaura
+      if (inDisguise) {
+        ctx.beginPath();
+        ctx.arc(0, 0, 27 + Math.sin(timeAcc * 10) * 2, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 216, 107, 0.14)";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(255, 216, 107, 0.75)";
+        ctx.stroke();
+      }
+
+      if (rat.stunTimer > 0) ctx.rotate(Math.sin(timeAcc * 45) * 0.28);
+      ctx.scale(rat.facing, 1);
+
+      // Farok
+      ctx.strokeStyle = "#f2a4b8";
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-14, 8);
+      ctx.quadraticCurveTo(-28, 12, -26, -2);
+      ctx.stroke();
+
+      // Test (álruhában sötét titkosügynök kabát!)
+      ctx.fillStyle = inDisguise ? "#1c222d" : "#9aa5b1";
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 17, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pocak / fehér inggallér
+      ctx.fillStyle = inDisguise ? "#e8edf5" : "#d5dde5";
+      ctx.beginPath();
+      ctx.ellipse(3, 6, inDisguise ? 6 : 10, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (inDisguise) {
+        // Fekete nyakkendő
+        ctx.fillStyle = "#0b0d12";
+        ctx.beginPath();
+        ctx.moveTo(4, -1);
+        ctx.lineTo(7, 9);
+        ctx.lineTo(4, 13);
+        ctx.lineTo(1, 9);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Fülek
+      ctx.fillStyle = "#85919e";
+      ctx.beginPath();
+      ctx.arc(-5, -11, 7, 0, Math.PI * 2);
+      ctx.arc(5, -12, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f5a6bc";
+      ctx.beginPath();
+      ctx.arc(-5, -11, 4, 0, Math.PI * 2);
+      ctx.arc(5, -12, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (inDisguise) {
+        // Fekete napszemüveg
+        ctx.fillStyle = "#080a0f";
+        ctx.strokeStyle = "#ffd86b";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(1, -9, 14, 7, 2.5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Fekete detektív kalap a patkány fején
+        ctx.fillStyle = "#0a0d14";
+        ctx.beginPath();
+        ctx.ellipse(0, -14, 15, 3.2, -0.08, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-9, -15);
+        ctx.lineTo(-6.5, -24);
+        ctx.quadraticCurveTo(0, -22, 6.5, -24);
+        ctx.lineTo(9, -15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffd86b";
+        ctx.fillRect(-8, -17, 16, 2);
+      } else {
+        // Alap úszószemüveg
+        ctx.fillStyle = "#24d4ff";
+        ctx.strokeStyle = "#083344";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(1, -9, 13, 8, 4);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Orr
+      ctx.fillStyle = "#ff7aa2";
+      ctx.beginPath();
+      ctx.arc(17, 0, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawWater() {
+      const sy = waterY - cameraY;
+      if (sy > H + 40) return;
+
+      const grad = ctx.createLinearGradient(0, sy, 0, H);
+      grad.addColorStop(0, "rgba(38, 208, 240, 0.88)");
+      grad.addColorStop(1, "rgba(8, 88, 130, 0.96)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, sy, W, H - sy + 50);
+
+      ctx.fillStyle = "rgba(240, 252, 255, 0.95)";
+      for (let x = -10; x <= W + 20; x += 22) {
+        const wave = Math.sin(timeAcc * 4 + x * 0.06) * 5;
+        ctx.beginPath();
+        ctx.arc(x, sy + wave, 14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      for (const b of bgBubbles) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.07)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(180, 240, 255, 0.14)";
+        ctx.stroke();
+      }
+
+      if (platforms) {
+        for (const p of platforms) drawBubblePlatform(p);
+        for (const c of cheeses) drawCheese(c);
+        for (const item of intelPickups) drawIntelPickup(item);
+        for (const h of hazards) drawHazard(h);
+        drawRat();
+
+        for (const pt of particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y - cameraY, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (const ft of floatingTexts) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
+          ctx.font = "900 14px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.strokeStyle = "rgba(0,0,0,0.85)";
+          ctx.lineWidth = 4;
+          const drawX = Math.max(85, Math.min(W - 85, ft.x));
+          const drawY = ft.y - cameraY;
+          ctx.strokeText(ft.text, drawX, drawY);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, drawX, drawY);
+          ctx.restore();
+        }
+
+        drawWater();
+      }
+    }
+
+    function loop(ts) {
+      const dt = Math.min(0.035, (ts - lastTime) / 1000 || 0.016);
+      lastTime = ts;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    resetGame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
