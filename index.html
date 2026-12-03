@@ -164,7 +164,7 @@
       <div class="pill">🫧 <span id="scoreText">0</span></div>
       <div class="pill">🧀 <span id="cheeseText">0</span></div>
       <div class="pill">🏆 <span id="bestText">0</span></div>
-      <button class="mute-btn" id="muteBtn" title="Hang ki/be">🔊</button>
+      <button class="mute-btn" id="muteBtn" title="Hang és zene ki/be">🔊</button>
     </div>
 
     <div class="intel-bar-wrap" id="intelBarWrap">
@@ -219,6 +219,14 @@
     const restartBtn = document.getElementById("restartBtn");
     const muteBtn = document.getElementById("muteBtn");
 
+    // Háttérzene (zene.mp3 ugyanabban a GitHub mappában)
+    const MUSIC_PLAY_VOLUME = 0.45;
+    const MUSIC_IDLE_VOLUME = 0.2;
+    const bgMusic = new Audio("./zene.mp3");
+    bgMusic.loop = true;
+    bgMusic.preload = "auto";
+    bgMusic.volume = MUSIC_PLAY_VOLUME;
+
     // Hanghatások (Web Audio API)
     let audioCtx = null;
     let muted = false;
@@ -229,6 +237,16 @@
         if (AC) audioCtx = new AC();
       }
       if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function startMusicIfAllowed() {
+      bgMusic.muted = muted;
+      bgMusic.volume = state === "playing" ? MUSIC_PLAY_VOLUME : MUSIC_IDLE_VOLUME;
+      if (!muted && bgMusic.paused) {
+        bgMusic.play().catch(() => {
+          // Ha a zene.mp3 még nincs feltöltve vagy a böngésző blokkolja, nem áll le a játék
+        });
+      }
     }
 
     function playTone(freqStart, freqEnd, duration, type = "sine", vol = 0.12, delay = 0) {
@@ -248,7 +266,6 @@
     }
 
     function playSpyJingle() {
-      // Rövid, titkosügynökös motívum
       playTone(220, 220, 0.11, "triangle", 0.15, 0.00);
       playTone(261.6, 261.6, 0.11, "triangle", 0.15, 0.09);
       playTone(277.2, 277.2, 0.12, "triangle", 0.15, 0.18);
@@ -256,8 +273,13 @@
     }
 
     muteBtn.addEventListener("click", () => {
+      ensureAudio();
       muted = !muted;
+      bgMusic.muted = muted;
       muteBtn.textContent = muted ? "🔇" : "🔊";
+      if (!muted && state !== "menu") {
+        startMusicIfAllowed();
+      }
     });
 
     // Játék konstansok
@@ -293,6 +315,7 @@
 
     canvas.addEventListener("pointerdown", (e) => {
       ensureAudio();
+      if (state === "playing") startMusicIfAllowed();
       updatePointer(e.clientX);
     });
     canvas.addEventListener("pointermove", (e) => {
@@ -381,7 +404,6 @@
 
       platformsSinceIntel += 1;
 
-      // "Biztos forrásból" detektív bónusz (az első garantáltan korán jön, hogy egyből látható legyen)
       const shouldSpawnFirst = !firstIntelSpawned && heightScore >= 24;
       const shouldSpawnRegular = firstIntelSpawned && platformsSinceIntel >= 16 && Math.random() < 0.12;
       let spawnedIntelHere = false;
@@ -399,7 +421,6 @@
         });
       }
 
-      // Sajt esély (ne fedje át a detektív jelvényt)
       if (!spawnedIntelHere && Math.random() < 0.24) {
         cheeses.push({
           x: x + w / 2,
@@ -410,7 +431,6 @@
         });
       }
 
-      // Szappan vagy gumikacsa akadály
       if (heightScore > 35 && Math.random() < Math.min(0.22, 0.08 + heightScore / 3500)) {
         const kind = Math.random() < 0.55 ? "duck" : "soap";
         hazards.push({
@@ -429,10 +449,9 @@
     function activateIntelBonus(px, py) {
       rat.intelTimer = INTEL_DURATION;
       bonusScore += 150;
-      waterY += 75; // Visszatolja kicsit a habot
-      rat.vy = Math.min(rat.vy, JUMP_VEL * 1.12); // Kisebb azonnali lökés felfelé
+      waterY += 75;
+      rat.vy = Math.min(rat.vy, JUMP_VEL * 1.12);
 
-      // Belső infó: a képernyő környéki elpukkanó buborékokat megerősíti stabil kékre
       for (const p of platforms) {
         if (p.type === "pop" && !p.popped && p.y < cameraY + H && p.y > cameraY - H * 0.6) {
           p.type = "normal";
@@ -478,7 +497,6 @@
       platformsSinceIntel = 0;
       firstIntelSpawned = false;
 
-      // Biztos kezdő buborék
       platforms.push({
         x: W / 2 - 55,
         y: H - 90,
@@ -505,12 +523,14 @@
       state = "playing";
       menuOverlay.classList.add("hidden");
       gameOverOverlay.classList.add("hidden");
+      startMusicIfAllowed();
       playTone(320, 640, 0.18, "triangle", 0.14);
     }
 
     function triggerGameOver() {
       state = "gameover";
       intelBarWrap.classList.remove("active");
+      bgMusic.volume = MUSIC_IDLE_VOLUME;
       playTone(260, 70, 0.45, "sawtooth", 0.15);
       let isNewBest = false;
       if (score > bestScore) {
@@ -542,7 +562,6 @@
 
       if (state !== "playing") return;
 
-      // Irányítás
       let dir = 0;
       if (keys.left) dir -= 1;
       if (keys.right) dir += 1;
@@ -560,7 +579,6 @@
         }
       }
 
-      // "Biztos forrásból" visszaszámláló
       if (rat.intelTimer > 0) {
         rat.intelTimer = Math.max(0, rat.intelTimer - dt);
         intelBarWrap.classList.add("active");
@@ -578,7 +596,6 @@
       if (rat.x < -rat.w / 2) rat.x = W + rat.w / 2;
       if (rat.x > W + rat.w / 2) rat.x = -rat.w / 2;
 
-      // Platformok
       const currBottom = rat.y + rat.h / 2;
       for (const p of platforms) {
         if (p.popped) continue;
@@ -613,7 +630,6 @@
         }
       }
 
-      // "Biztos forrásból" bónusz felvétele
       for (const item of intelPickups) {
         if (item.collected) continue;
         const bobY = item.y + Math.sin(timeAcc * 3.5 + item.bob) * 5;
@@ -623,7 +639,6 @@
         }
       }
 
-      // Sajtok gyűjtése (+ mágnes, ha aktív a Biztos forrásból bónusz)
       for (const c of cheeses) {
         if (c.collected) continue;
         if (rat.intelTimer > 0) {
@@ -648,7 +663,6 @@
         }
       }
 
-      // Akadályok (gumikacsa / szappan)
       for (const h of hazards) {
         h.x += h.vx * dt;
         if (h.x < 26) { h.x = 26; h.vx *= -1; }
@@ -659,7 +673,6 @@
         if (dist < rat.w * 0.48 + h.r && h.cooldown <= 0 && rat.turboTimer <= 0) {
           h.cooldown = 0.7;
           if (rat.intelTimer > 0) {
-            // Álruhában nem ismerik fel: ártalmatlanul lepattan
             h.vx *= -1;
             spawnParticles(h.x, h.y, "#ffe27a", 10, 140);
             addFloatingText(h.x, h.y - 10, "FEDÉSBEN!", "#ffe27a");
@@ -674,18 +687,15 @@
         }
       }
 
-      // Kamera
       const targetCam = rat.y - H * 0.42;
       if (targetCam < cameraY) cameraY = targetCam;
 
-      // Emelkedő hab
       const waterSpeed = 42 + Math.min(115, score * 0.045);
       waterY -= waterSpeed * dt;
       if (waterY > cameraY + H + 55) {
         waterY = cameraY + H + 55;
       }
 
-      // Pontszám
       const climb = Math.max(0, Math.floor((H - 150 - rat.y) / 10));
       if (climb > maxClimb) maxClimb = climb;
       score = maxClimb + bonusScore;
@@ -770,7 +780,6 @@
       ctx.translate(item.x, sy);
       ctx.scale(pulse, pulse);
 
-      // Arany-sötét titkosügynök jelvény háttér
       ctx.beginPath();
       ctx.arc(0, 0, 21, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(12, 16, 24, 0.92)";
@@ -779,7 +788,6 @@
       ctx.strokeStyle = "#ffd86b";
       ctx.stroke();
 
-      // Fekete felhajtott gallérú ballonkabát (vállak)
       ctx.fillStyle = "#080b10";
       ctx.beginPath();
       ctx.moveTo(-14, 15);
@@ -790,7 +798,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Gallér és fehér ing/nyakkendő csík
       ctx.strokeStyle = "#4c586b";
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -808,13 +815,11 @@
       ctx.closePath();
       ctx.fill();
 
-      // Arc árnyékban + napszemüveg
       ctx.fillStyle = "#cfd8e3";
       ctx.beginPath();
       ctx.arc(0, -2, 6, 0, Math.PI * 2);
       ctx.fill();
 
-      // Sötét napszemüveg
       ctx.fillStyle = "#05070a";
       ctx.fillRect(-6, -4, 5, 3.2);
       ctx.fillRect(1, -4, 5, 3.2);
@@ -823,7 +828,6 @@
       ctx.fillRect(-5, -3.5, 1.5, 1);
       ctx.fillRect(2, -3.5, 1.5, 1);
 
-      // Fekete detektív kalap (fedora)
       ctx.fillStyle = "#06080c";
       ctx.beginPath();
       ctx.ellipse(0, -6.5, 13, 2.8, 0, 0, Math.PI * 2);
@@ -836,7 +840,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Arany kalapszalag
       ctx.fillStyle = "#ffd86b";
       ctx.fillRect(-6.8, -8.8, 13.6, 1.8);
 
@@ -913,7 +916,6 @@
       ctx.save();
       ctx.translate(rat.x, sy);
 
-      // Titkos ügynök védőaura
       if (inDisguise) {
         ctx.beginPath();
         ctx.arc(0, 0, 27 + Math.sin(timeAcc * 10) * 2, 0, Math.PI * 2);
@@ -927,7 +929,6 @@
       if (rat.stunTimer > 0) ctx.rotate(Math.sin(timeAcc * 45) * 0.28);
       ctx.scale(rat.facing, 1);
 
-      // Farok
       ctx.strokeStyle = "#f2a4b8";
       ctx.lineWidth = 3.5;
       ctx.lineCap = "round";
@@ -936,20 +937,17 @@
       ctx.quadraticCurveTo(-28, 12, -26, -2);
       ctx.stroke();
 
-      // Test (álruhában sötét titkosügynök kabát!)
       ctx.fillStyle = inDisguise ? "#1c222d" : "#9aa5b1";
       ctx.beginPath();
       ctx.ellipse(0, 3, 17, 14, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Pocak / fehér inggallér
       ctx.fillStyle = inDisguise ? "#e8edf5" : "#d5dde5";
       ctx.beginPath();
       ctx.ellipse(3, 6, inDisguise ? 6 : 10, 9, 0, 0, Math.PI * 2);
       ctx.fill();
 
       if (inDisguise) {
-        // Fekete nyakkendő
         ctx.fillStyle = "#0b0d12";
         ctx.beginPath();
         ctx.moveTo(4, -1);
@@ -960,7 +958,6 @@
         ctx.fill();
       }
 
-      // Fülek
       ctx.fillStyle = "#85919e";
       ctx.beginPath();
       ctx.arc(-5, -11, 7, 0, Math.PI * 2);
@@ -973,7 +970,6 @@
       ctx.fill();
 
       if (inDisguise) {
-        // Fekete napszemüveg
         ctx.fillStyle = "#080a0f";
         ctx.strokeStyle = "#ffd86b";
         ctx.lineWidth = 1.5;
@@ -982,7 +978,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // Fekete detektív kalap a patkány fején
         ctx.fillStyle = "#0a0d14";
         ctx.beginPath();
         ctx.ellipse(0, -14, 15, 3.2, -0.08, 0, Math.PI * 2);
@@ -997,7 +992,6 @@
         ctx.fillStyle = "#ffd86b";
         ctx.fillRect(-8, -17, 16, 2);
       } else {
-        // Alap úszószemüveg
         ctx.fillStyle = "#24d4ff";
         ctx.strokeStyle = "#083344";
         ctx.lineWidth = 2;
@@ -1007,7 +1001,6 @@
         ctx.stroke();
       }
 
-      // Orr
       ctx.fillStyle = "#ff7aa2";
       ctx.beginPath();
       ctx.arc(17, 0, 3.5, 0, Math.PI * 2);
